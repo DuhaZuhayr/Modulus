@@ -64,7 +64,13 @@ source venv/bin/activate
 
 Install Python dependencies:
 
+For full feature support (including AI analysis and image training):
+
 ```bash
+pip install -r requirements.txt
+```
+```bash
+
 # Install core dependencies
 pip install -r requirements-simple.txt
 
@@ -72,11 +78,6 @@ pip install -r requirements-simple.txt
 pip install scikit-learn --only-binary=all
 ```
 
-For full feature support (including AI analysis and image training):
-
-```bash
-pip install -r requirements.txt
-```
 
 ### 3. Frontend Setup
 
