@@ -399,7 +399,3 @@ Communication between layers uses RESTful APIs with JSON payloads. Long-running 
 ## License
 
 [MIT License](./LICENSE)
-
-
-#   M o d u l u s  
- 
