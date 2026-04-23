@@ -230,31 +230,15 @@ const Dashboard = () => {
     return 'not-started';
   }, [tutorial]);
 
-  const markStep = useCallback((id: string, status: 'done' | 'in-progress' | 'skipped') => {
+  const markStep = useCallback((id: string) => {
     setTutorial(prev => {
-      // Only update if state actually changes
-      const currentValue = prev[id];
-      const currentSkipped = prev[`${id}_skipped`];
-      
-      if (status === 'done' && currentValue === true) {
-        return prev; // No change needed
-      }
-      if (status === 'skipped' && currentSkipped === true) {
-        return prev; // No change needed
-      }
-      if (status === 'in-progress' && currentValue === false && currentSkipped === false) {
-        return prev; // Already in progress state
-      }
-
       const newState = { ...prev };
-      if (status === 'done') {
-        newState[id] = true;
-        delete newState[`${id}_skipped`];
-      } else if (status === 'skipped') {
+      if (prev[id]) {
+        // Toggle off: un-mark as done
         newState[id] = false;
-        newState[`${id}_skipped`] = true;
       } else {
-        newState[id] = false;
+        // Toggle on: mark as done
+        newState[id] = true;
         delete newState[`${id}_skipped`];
       }
       return newState;
@@ -416,6 +400,18 @@ const Dashboard = () => {
               <CardDescription>Follow this roadmap to preprocess data and train your first model</CardDescription>
             </div>
             <div className="flex items-center space-x-4">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-xs text-muted-foreground hover:text-destructive"
+                onClick={() => {
+                  setTutorial({});
+                  localStorage.removeItem('autotrain_tutorial_progress');
+                }}
+                title="Reset all progress"
+              >
+                Reset
+              </Button>
               <div className="text-right">
                 <div className="text-2xl font-bold text-primary">{calculateProgress}%</div>
                 <div className="text-xs text-muted-foreground">Complete</div>
@@ -459,7 +455,7 @@ const Dashboard = () => {
                   
                   return (
                     <div key={step.id} className="relative">
-                      {/* Connector line - connect to next step if not last */}
+                      {/* Connector line */}
                       {!isLast && (
                         <div className={`absolute left-5 top-8 w-0.5 ${
                           isDone ? 'bg-green-500' : 'bg-border'
@@ -467,48 +463,36 @@ const Dashboard = () => {
                       )}
                       
                       <div 
-                        className={`flex items-start space-x-4 p-4 rounded-lg border-2 transition-all cursor-pointer hover:shadow-md ${
+                        className={`flex items-start space-x-4 p-4 rounded-lg border-2 transition-all hover:shadow-md ${
                           isDone 
                             ? 'border-green-500/50 bg-green-500/5' 
-                            : isSkipped
-                            ? 'border-gray-500/30 bg-gray-500/5 opacity-60'
                             : status === 'in-progress'
                             ? 'border-blue-500/50 bg-blue-500/5'
                             : 'border-border/50 bg-card/50 hover:border-primary/50'
                         }`}
-                        onClick={(e) => {
-                          if (e.shiftKey) {
-                            markStep(step.id, 'in-progress');
-                          } else if (e.altKey || e.metaKey) {
-                            markStep(step.id, 'skipped');
-                          } else {
-                            markStep(step.id, 'done');
-                          }
-                        }}
                       >
-                        <div className="flex-shrink-0 mt-1">
+                        {/* Checkbox */}
+                        <button
+                          onClick={() => markStep(step.id)}
+                          className={`flex-shrink-0 mt-1 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
+                            isDone
+                              ? 'bg-green-500 border-green-500 hover:bg-green-600 hover:border-green-600'
+                              : 'border-border hover:border-primary bg-transparent'
+                          }`}
+                          title={isDone ? 'Click to unmark' : 'Click to mark as done'}
+                        >
                           {isDone ? (
-                            <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
-                              <CheckCircle className="h-5 w-5 text-white" />
-                            </div>
-                          ) : isSkipped ? (
-                            <div className="w-8 h-8 rounded-full bg-gray-500/30 flex items-center justify-center">
-                              <Minus className="h-5 w-5 text-gray-500" />
-                            </div>
-                          ) : status === 'in-progress' ? (
-                            <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center animate-pulse">
-                              <Circle className="h-5 w-5 text-white fill-white" />
-                            </div>
+                            <CheckCircle className="h-5 w-5 text-white" />
                           ) : (
-                            <div className="w-8 h-8 rounded-full border-2 border-border flex items-center justify-center">
-                              <step.icon className="h-4 w-4 text-muted-foreground" />
-                            </div>
+                            <step.icon className="h-4 w-4 text-muted-foreground" />
                           )}
-                        </div>
+                        </button>
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
                             <div>
-                              <h4 className={`font-medium ${isDone ? 'text-green-600 dark:text-green-400' : isSkipped ? 'text-gray-500 line-through' : ''}`}>
+                              <h4 className={`font-medium transition-colors ${
+                                isDone ? 'text-green-600 dark:text-green-400 line-through opacity-70' : ''
+                              }`}>
                                 {step.label}
                               </h4>
                               <p className="text-sm text-muted-foreground mt-1">{step.description}</p>
@@ -520,7 +504,7 @@ const Dashboard = () => {
                                 e.stopPropagation();
                                 window.location.assign(step.href);
                               }}
-                              className="btn-interactive"
+                              className="btn-interactive ml-2 flex-shrink-0"
                             >
                               Go <ArrowRight className="h-3 w-3 ml-1" />
                             </Button>
@@ -584,7 +568,7 @@ const Dashboard = () => {
                   
                   return (
                     <div key={step.id} className="relative">
-                      {/* Connector line - connect to next step if not last */}
+                      {/* Connector line */}
                       {!isLast && (
                         <div className={`absolute left-5 top-8 w-0.5 ${
                           isDone ? 'bg-green-500' : 'bg-border'
@@ -592,48 +576,36 @@ const Dashboard = () => {
                       )}
                       
                       <div 
-                        className={`flex items-start space-x-4 p-4 rounded-lg border-2 transition-all cursor-pointer hover:shadow-md ${
+                        className={`flex items-start space-x-4 p-4 rounded-lg border-2 transition-all hover:shadow-md ${
                           isDone 
                             ? 'border-green-500/50 bg-green-500/5' 
-                            : isSkipped
-                            ? 'border-gray-500/30 bg-gray-500/5 opacity-60'
                             : status === 'in-progress'
                             ? 'border-blue-500/50 bg-blue-500/5'
                             : 'border-border/50 bg-card/50 hover:border-primary/50'
                         }`}
-                        onClick={(e) => {
-                          if (e.shiftKey) {
-                            markStep(step.id, 'in-progress');
-                          } else if (e.altKey || e.metaKey) {
-                            markStep(step.id, 'skipped');
-                          } else {
-                            markStep(step.id, 'done');
-                          }
-                        }}
                       >
-                        <div className="flex-shrink-0 mt-1">
+                        {/* Checkbox */}
+                        <button
+                          onClick={() => markStep(step.id)}
+                          className={`flex-shrink-0 mt-1 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
+                            isDone
+                              ? 'bg-green-500 border-green-500 hover:bg-green-600 hover:border-green-600'
+                              : 'border-border hover:border-primary bg-transparent'
+                          }`}
+                          title={isDone ? 'Click to unmark' : 'Click to mark as done'}
+                        >
                           {isDone ? (
-                            <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
-                              <CheckCircle className="h-5 w-5 text-white" />
-                            </div>
-                          ) : isSkipped ? (
-                            <div className="w-8 h-8 rounded-full bg-gray-500/30 flex items-center justify-center">
-                              <Minus className="h-5 w-5 text-gray-500" />
-                            </div>
-                          ) : status === 'in-progress' ? (
-                            <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center animate-pulse">
-                              <Circle className="h-5 w-5 text-white fill-white" />
-                            </div>
+                            <CheckCircle className="h-5 w-5 text-white" />
                           ) : (
-                            <div className="w-8 h-8 rounded-full border-2 border-border flex items-center justify-center">
-                              <step.icon className="h-4 w-4 text-muted-foreground" />
-                            </div>
+                            <step.icon className="h-4 w-4 text-muted-foreground" />
                           )}
-                        </div>
+                        </button>
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
                             <div>
-                              <h4 className={`font-medium ${isDone ? 'text-green-600 dark:text-green-400' : isSkipped ? 'text-gray-500 line-through' : ''}`}>
+                              <h4 className={`font-medium transition-colors ${
+                                isDone ? 'text-green-600 dark:text-green-400 line-through opacity-70' : ''
+                              }`}>
                                 {step.label}
                               </h4>
                               <p className="text-sm text-muted-foreground mt-1">{step.description}</p>
@@ -645,7 +617,7 @@ const Dashboard = () => {
                                 e.stopPropagation();
                                 window.location.assign(step.href);
                               }}
-                              className="btn-interactive"
+                              className="btn-interactive ml-2 flex-shrink-0"
                             >
                               Go <ArrowRight className="h-3 w-3 ml-1" />
                             </Button>
@@ -716,7 +688,7 @@ const Dashboard = () => {
                   
                   return (
                     <div key={step.id} className="relative">
-                      {/* Connector line - connect to next step if not last */}
+                      {/* Connector line */}
                       {!isLast && (
                         <div className={`absolute left-5 top-8 w-0.5 ${
                           isDone ? 'bg-green-500' : 'bg-border'
@@ -724,48 +696,36 @@ const Dashboard = () => {
                       )}
                       
                       <div 
-                        className={`flex items-start space-x-4 p-4 rounded-lg border-2 transition-all cursor-pointer hover:shadow-md ${
+                        className={`flex items-start space-x-4 p-4 rounded-lg border-2 transition-all hover:shadow-md ${
                           isDone 
                             ? 'border-green-500/50 bg-green-500/5' 
-                            : isSkipped
-                            ? 'border-gray-500/30 bg-gray-500/5 opacity-60'
                             : status === 'in-progress'
                             ? 'border-blue-500/50 bg-blue-500/5'
                             : 'border-border/50 bg-card/50 hover:border-primary/50'
                         }`}
-                        onClick={(e) => {
-                          if (e.shiftKey) {
-                            markStep(step.id, 'in-progress');
-                          } else if (e.altKey || e.metaKey) {
-                            markStep(step.id, 'skipped');
-                          } else {
-                            markStep(step.id, 'done');
-                          }
-                        }}
                       >
-                        <div className="flex-shrink-0 mt-1">
+                        {/* Checkbox */}
+                        <button
+                          onClick={() => markStep(step.id)}
+                          className={`flex-shrink-0 mt-1 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
+                            isDone
+                              ? 'bg-green-500 border-green-500 hover:bg-green-600 hover:border-green-600'
+                              : 'border-border hover:border-primary bg-transparent'
+                          }`}
+                          title={isDone ? 'Click to unmark' : 'Click to mark as done'}
+                        >
                           {isDone ? (
-                            <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
-                              <CheckCircle className="h-5 w-5 text-white" />
-                            </div>
-                          ) : isSkipped ? (
-                            <div className="w-8 h-8 rounded-full bg-gray-500/30 flex items-center justify-center">
-                              <Minus className="h-5 w-5 text-gray-500" />
-                            </div>
-                          ) : status === 'in-progress' ? (
-                            <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center animate-pulse">
-                              <Circle className="h-5 w-5 text-white fill-white" />
-                            </div>
+                            <CheckCircle className="h-5 w-5 text-white" />
                           ) : (
-                            <div className="w-8 h-8 rounded-full border-2 border-border flex items-center justify-center">
-                              <step.icon className="h-4 w-4 text-muted-foreground" />
-                            </div>
+                            <step.icon className="h-4 w-4 text-muted-foreground" />
                           )}
-                        </div>
+                        </button>
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
                             <div>
-                              <h4 className={`font-medium ${isDone ? 'text-green-600 dark:text-green-400' : isSkipped ? 'text-gray-500 line-through' : ''}`}>
+                              <h4 className={`font-medium transition-colors ${
+                                isDone ? 'text-green-600 dark:text-green-400 line-through opacity-70' : ''
+                              }`}>
                                 {step.label}
                               </h4>
                               <p className="text-sm text-muted-foreground mt-1">{step.description}</p>
@@ -777,7 +737,7 @@ const Dashboard = () => {
                                 e.stopPropagation();
                                 window.location.assign(step.href);
                               }}
-                              className="btn-interactive"
+                              className="btn-interactive ml-2 flex-shrink-0"
                             >
                               Go <ArrowRight className="h-3 w-3 ml-1" />
                             </Button>
@@ -797,9 +757,8 @@ const Dashboard = () => {
                 <div className="flex-1 text-sm text-muted-foreground">
                   <p className="font-medium mb-2">How to use this roadmap:</p>
                   <ul className="space-y-1 list-disc list-inside">
-                    <li><strong>Click</strong> a step to mark it as done</li>
-                    <li><strong>Shift + Click</strong> to mark as in progress</li>
-                    <li><strong>Alt/Option + Click</strong> to skip a step</li>
+                    <li><strong>Click the circle</strong> next to a step to mark it as done</li>
+                    <li><strong>Click again</strong> to unmark a completed step</li>
                     <li>Progress is automatically saved and persists across sessions</li>
                   </ul>
                 </div>
